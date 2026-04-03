@@ -206,7 +206,7 @@ st.markdown("""
 
 # ── Evolution quotes ──────────────────────────────────────────────────────────
 EVO_QUOTES = [
-    ("\"From so simple a beginning, endless spectra most beautiful and most wonderful.\"", "— Darwin, if he had an Orbitrap"),
+    ("Designed to explore patterns in tandem mass spectrometry", "Joaldi Entertainment"),
 ]
 
 # ── Session state ─────────────────────────────────────────────────────────────
@@ -230,6 +230,14 @@ if "min_weight" not in st.session_state:
     st.session_state.min_weight = 60
 if "max_weight" not in st.session_state:
     st.session_state.max_weight = 500
+if "tp_base" not in st.session_state:
+    st.session_state.tp_base = 1
+if "motif_weight" not in st.session_state:
+    st.session_state.motif_weight = 1
+if "mass_weight" not in st.session_state:
+    st.session_state.mass_weight = 0
+if "fn_penalty" not in st.session_state:
+    st.session_state.fn_penalty = 1
 
 # ── SIDEBAR ───────────────────────────────────────────────────────────────────
 with st.sidebar:
@@ -419,11 +427,11 @@ with st.sidebar:
 st.markdown("""
 <div style='margin-bottom: 2rem;'>
   <h1 style='font-size:1.8rem; margin-bottom:4px; color:#e6edf3;'>
-    MolEvo <span style='color:#39d353;'>Spectral</span> Annotation
+    <span style='color:#39d353;'>EvoSub</span> <span style='color:#D43959;'> Pattern</span>  <span style='color:#39d353;'>Mining</span>
   </h1>
   <p style='color:#8b949e; font-size:0.88rem; font-family: DM Sans, sans-serif; max-width:650px;'>
     Annotate mass spectra using structural queries. Draw a molecule, paste SMILES, or load a list —
-    then upload your spectral file to begin annotation. Like Darwin's finches, but for fragment ions.
+    then upload your spectral file to begin the pattern mining.
   </p>
 </div>
 """, unsafe_allow_html=True)
@@ -500,13 +508,8 @@ with main_tab1:
     else:
         precision = st.session_state.precision
         prog_bar = st.progress(0, text="🧬 Initialising fragment evolution…")
-
-
     
         query_smiles = st.session_state.smiles_list
-
-        print(st.session_state.smiles_list)
-        print(st.session_state.input_type)
 
         n_motifs = st.session_state.n_motifs
         n_elites = 1
@@ -531,8 +534,6 @@ with main_tab1:
                 matches_only=True
             )
 
-            print(fragment_space)
-
             motifs = initialize_random_motifs(fragment_space, n_motifs=n_motifs, min_frags=2, max_frags=5)
 
             n_generations = st.session_state.n_generations
@@ -540,7 +541,16 @@ with main_tab1:
             for i, gen in enumerate(range(n_generations)):
                 prog_bar.progress(int((i + 1) / n_generations * 100), text=f"I am evolving (run {k} generation: {gen})")
                 
-                fitnesses = fitness_function(motifs, matching_smiles, smiles, specs)
+                fitnesses = fitness_function(
+                    motifs, 
+                    matching_smiles, 
+                    smiles, 
+                    specs,
+                    st.session_state.tp_base,
+                    st.session_state.fn_penalty,
+                    st.session_state.mass_weight,
+                    st.session_state.motif_weight
+                )
                 elites = get_elites(motifs, fitnesses, num_elites=2)
                 
                 next_gen_motifs = []
@@ -556,8 +566,17 @@ with main_tab1:
                 next_gen_motifs.extend(elites)
                 motifs = next_gen_motifs
 
+            final_fitnesses = fitness_function(
+                motifs, 
+                matching_smiles, 
+                smiles, 
+                specs,
+                st.session_state.tp_base,
+                st.session_state.fn_penalty,
+                st.session_state.mass_weight,
+                st.session_state.motif_weight
+            )
 
-            final_fitnesses = fitness_function(motifs, matching_smiles, smiles, specs)
             best_index = max(range(len(motifs)), key=lambda i: final_fitnesses[i])
 
             best_motif = motifs[best_index]
@@ -645,10 +664,9 @@ with main_tab1:
 
             st.markdown("---")
 
-
+        st.session_state.run_clicked = False
         # Reset button
         if st.button("🔄 Reset & run again"):
-            st.session_state.run_clicked = False
             st.rerun()
 
 with main_tab2:
@@ -719,23 +737,26 @@ with main_tab3:
         st.markdown('</div>', unsafe_allow_html=True)
     with col2:
         st.markdown('<div class="evo-card">', unsafe_allow_html=True)
-        st.selectbox("elites", ["HCD", "CID", "ETD", "All"], key="frag_method")
         st.number_input("precsion", 1, 4, 2, key="precision")
         st.number_input("min mz", 10, 100, 60, key="min_weight")
-        st.checkbox("Allow neutral losses", value=True, key="neutral_losses")
+        st.checkbox("Allow neutral losses (not implemented yet)", value=False, key="neutral_losses")
         st.markdown('</div>', unsafe_allow_html=True)
+    
+    with st.container():
+        st.markdown('<div class="section-label">// fitness function</div>', unsafe_allow_html=True)
+        col1, col2 = st.columns(2)
+        with col1:
+            tp_base = st.slider("True Positive Base Reward (+)", 0, 10, 2, key="tp_base")
+            motif_weight = st.slider("Motif Length Term Weight", 0.0, 2.0, 1.0, 0.1, key="motif_weight")
+        with col2:
+            mass_weight = st.slider("Fragment Mass Sum Weight", 0.0, 2.0, 0.0, 0.1, key="mass_weight")
+            fn_penalty = st.slider("False Negative Penalty (-)", 0, 10, 1, key="fn_penalty")
 
-    st.markdown("""
-    <div class="evo-card" style='margin-top:0.5rem;'>
-      <div style='font-family:Space Mono,monospace; font-size:0.75rem; color:#39d353; margin-bottom:8px;'>
-        // backend pipeline
-      </div>
-      <div style='font-size:0.82rem; color:#8b949e; line-height:1.8;'>
-        <code style='color:#58a6ff;'>parse_spectra()</code> →
-        <code style='color:#58a6ff;'>enumerate_candidates(smiles_list)</code> →
-        <code style='color:#58a6ff;'>compute_cosine_similarity()</code> →
-        <code style='color:#58a6ff;'>rank_by_fitness()</code> →
-        <code style='color:#58a6ff;'>export_results()</code>
-      </div>
-    </div>
-    """, unsafe_allow_html=True)
+        # --- Display the formula with current values ---
+        st.markdown(f"""
+            <div style='font-size:0.82rem; color:#8b949e; line-height:1.8; margin-top:-1rem;'>
+              <code style='color:#58a6ff;'>f(tp) = Σ(tp) + {tp_base} + {motif_weight}*(len(motif)+1 / len(motif)) + {mass_weight}*Σ(mass+1/mass)</code><br>
+              <code style='color:#58a6ff;'>f(fn) = Σ(fn) - {fn_penalty}</code>
+            </div>
+        """, unsafe_allow_html=True)
+    

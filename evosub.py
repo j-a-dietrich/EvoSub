@@ -77,7 +77,7 @@ def initialize_random_motifs(fragment_space, n_motifs=10, min_frags=2, max_frags
 
 from functools import lru_cache
 
-def fitness_function(motifs, matching_smiles, smiles, specs):
+def fitness_function(motifs, matching_smiles, smiles, specs, tp_base=2, fn_penalty=1, mass_weight=0, motif_weight=1):
     """step 2"""
     fitnesses = []
     for motif in motifs:
@@ -88,11 +88,11 @@ def fitness_function(motifs, matching_smiles, smiles, specs):
                 mol = Chem.MolFromSmiles(smi)
                 # it is a match
                 if smi in matching_smiles: # use smiles after matching
-                    fitness += 2
-                    #fitness += (sum(peaks)+1 / sum(peaks)) 
-                    fitness += (len(motif)+1 / len(motif))
+                    fitness += (1 * tp_base) 
+                    fitness += ((sum(motif)+1 / sum(motif)) * mass_weight)
+                    fitness += ((len(motif)+1 / len(motif)) * motif_weight)
                 else:
-                    fitness -= 1
+                    fitness -= (1 * fn_penalty)
         fitnesses.append(fitness)
     min_fitness = min(fitnesses)
     return np.array(fitnesses) + abs(min_fitness)
