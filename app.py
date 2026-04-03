@@ -621,7 +621,7 @@ with main_tab1:
                 st.markdown(f"<span class='badge badge-blue'>Substructure</span>", unsafe_allow_html=True)
             with col_c:
                 color = "#39d353" if counter_motifs[tuple(best_motif)]/len(matching_specs) >= 0.8 else "#58a6ff" if counter_motifs[tuple(best_motif)]/len(matching_specs) >= 0.5 else "#8b949e"
-                st.markdown(f"<div style='font-family:Space Mono,monospace; font-size:1.1rem; color:{color}; font-weight:700;'>{round(100*(counter_motifs[tuple(best_motif)]/len(matching_specs)),2)}%</div>", unsafe_allow_html=True)
+                st.markdown(f"<div style='font-family:Space Mono,monospace; font-size:1.1rem; color:{color}; font-weight:700;'>{round(100*(counter_motifs[tuple(best_motif)]/len(matching_specs)),2)}%</div>", unsafe_allow_html=True) #something wrong here!
                 st.markdown(f"<div class='evo-progress'><div class='evo-progress-fill' style='width:{len(matching_specs)}%'></div></div>", unsafe_allow_html=True)
             with col_d:
                 st.markdown(f"**{[float(k) for k in best_motif]}**")
@@ -727,29 +727,28 @@ with main_tab2:
             """, unsafe_allow_html=True)
 
 with main_tab3:
-    st.markdown('<div class="section-label">// annotation parameters</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-label"><span style="color:#D43959;"> // annotation parameters</span></div>', unsafe_allow_html=True)
     col1, col2 = st.columns(2)
     with col1:
-        st.markdown('<div class="evo-card">', unsafe_allow_html=True)
         st.slider("number motifs", 0, 1000, 100, step=10, key="n_motifs")
-        st.slider("number generations", 0, 10000, 100, step=100, key="n_generations")
         st.number_input("max mz", 100, 1000, 500, key="max_weight")
+        st.number_input("precsion", 1, 4, 2, key="precision")
         st.markdown('</div>', unsafe_allow_html=True)
     with col2:
-        st.markdown('<div class="evo-card">', unsafe_allow_html=True)
-        st.number_input("precsion", 1, 4, 2, key="precision")
+        st.slider("number generations", 0, 10000, 100, step=100, key="n_generations")
         st.number_input("min mz", 10, 100, 60, key="min_weight")
         st.checkbox("Allow neutral losses (not implemented yet)", value=False, key="neutral_losses")
+        st.checkbox("Allow frag mass diffs (not implemented yet)", value=False, key="mass_differences")
         st.markdown('</div>', unsafe_allow_html=True)
     
     with st.container():
-        st.markdown('<div class="section-label">// fitness function</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-label"><span style="color:#39d353;">// fitness function</span></div>', unsafe_allow_html=True)
         col1, col2 = st.columns(2)
         with col1:
             tp_base = st.slider("True Positive Base Reward (+)", 0, 10, 2, key="tp_base")
-            motif_weight = st.slider("Motif Length Term Weight", 0.0, 2.0, 1.0, 0.1, key="motif_weight")
+            motif_weight = st.slider("Motif Length Term Weight (+)", 0.0, 2.0, 1.0, 0.1, key="motif_weight")
         with col2:
-            mass_weight = st.slider("Fragment Mass Sum Weight", 0.0, 2.0, 0.0, 0.1, key="mass_weight")
+            mass_weight = st.slider("Fragment Mass Sum Weight (+)", 0.0, 2.0, 0.0, 0.1, key="mass_weight")
             fn_penalty = st.slider("False Negative Penalty (-)", 0, 10, 1, key="fn_penalty")
 
         # --- Display the formula with current values ---
