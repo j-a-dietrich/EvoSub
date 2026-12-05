@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evosub"
+version = "1.0.0"
+description = "Evolutionary mining of MS/MS fragmentation patterns for substructures"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.9"
+dependencies = [
+    # copy the entries from requirements.txt here
+]
+
+[project.optional-dependencies]
+app = ["streamlit"]
+
+[project.scripts]
+evosub-app = "app_fast:main"   # optional CLI entry point
+
+[tool.setuptools]
+py-modules = ["evosub_fast"]
